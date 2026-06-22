@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Actualizador Firmware WFT-02</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --border: #334155;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --blue: #3b82f6;
+      --green: #10b981;
+      --red: #ef4444;
+      --yellow: #f59e0b;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: radial-gradient(circle at top, #1e3a8a 0, var(--bg) 42%);
+      color: var(--text);
+      font-family: Arial, Helvetica, sans-serif;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .card {
+      width: 100%;
+      max-width: 640px;
+      background: rgba(30, 41, 59, 0.96);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 28px;
+      box-shadow: 0 22px 50px rgba(0, 0, 0, 0.36);
+    }
+
+    h1 {
+      margin: 0 0 8px;
+      color: #bfdbfe;
+      font-size: 26px;
+    }
+
+    .sub {
+      color: var(--muted);
+      line-height: 1.45;
+      margin: 0 0 22px;
+    }
+
+    label {
+      display: block;
+      margin: 14px 0 6px;
+      font-weight: 700;
+      color: #cbd5e1;
+    }
+
+    input,
+    button {
+      width: 100%;
+      border-radius: 10px;
+      font-size: 15px;
+    }
+
+    input {
+      background: #020617;
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 12px;
+    }
+
+    button {
+      margin-top: 18px;
+      border: 0;
+      background: var(--green);
+      color: white;
+      padding: 13px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    button:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    .hint {
+      color: var(--muted);
+      font-size: 13px;
+      margin-top: 7px;
+    }
+
+    .track {
+      height: 22px;
+      background: #020617;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: 18px;
+    }
+
+    .bar {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--blue), var(--green));
+      color: white;
+      text-align: center;
+      line-height: 22px;
+      font-size: 12px;
+      transition: width 0.18s ease;
+      white-space: nowrap;
+    }
+
+    .status {
+      display: none;
+      margin-top: 16px;
+      padding: 13px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      line-height: 1.42;
+    }
+
+    .info { border-color: var(--blue); color: #bfdbfe; }
+    .ok { border-color: var(--green); color: #bbf7d0; }
+    .warn { border-color: var(--yellow); color: #fde68a; }
+    .err { border-color: var(--red); color: #fecaca; }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <h1>Actualizador Firmware WFT-02</h1>
+    <p class="sub">
+      Acceso directo al panel OTA real del ESP32. Primero valida la clave OTA y
+      luego abre el formulario de actualizacion del firmware.
+    </p>
+
+    <label for="deviceUrl">URL del equipo</label>
+    <input id="deviceUrl" value="http://192.168.4.1" placeholder="http://192.168.4.1">
+    <div class="hint">Use la IP del WFT-02. En modo Service normalmente es http://192.168.4.1.</div>
+
+    <label for="otaPass">Clave OTA</label>
+    <input id="otaPass" type="password" placeholder="Ingrese la clave OTA">
+
+    <button id="uploadBtn" type="button" onclick="openOtaPanel()">Ingresar al formulario OTA</button>
+
+    <div class="track">
+      <div id="bar" class="bar">0%</div>
+    </div>
+
+    <div id="status" class="status info"></div>
+  </main>
+
+  <script>
+    var statusBox = document.getElementById("status");
+    var progressBar = document.getElementById("bar");
+    var uploadBtn = document.getElementById("uploadBtn");
+
+    function loginEndpoint() {
+      return document.getElementById("deviceUrl").value.replace(/\/+$/, "") + "/ota";
+    }
+
+    function otaPass() {
+      return document.getElementById("otaPass").value;
+    }
+
+    function setStatus(type, message) {
+      statusBox.className = "status " + type;
+      statusBox.style.display = "block";
+      statusBox.innerHTML = message;
+    }
+
+    function setProgress(percent, label) {
+      var safePercent = Math.max(0, Math.min(100, Math.round(percent)));
+      progressBar.style.width = safePercent + "%";
+      progressBar.textContent = label || (safePercent + "%");
+    }
+
+    function validateForm() {
+      var url = loginEndpoint();
+
+      if (!url.startsWith("http://") && !url.startsWith("https://")) {
+        setStatus("err", "Ingrese una URL valida, por ejemplo http://192.168.4.1.");
+        return false;
+      }
+
+      if (!otaPass()) {
+        setStatus("err", "Ingrese la clave OTA.");
+        return false;
+      }
+
+      if (otaPass() !== "SoporteIOT") {
+        setStatus("err", "Clave OTA incorrecta.");
+        return false;
+      }
+
+      return true;
+    }
+
+    function startRestartCountdown() {
+      var percent = 0;
+      setStatus("ok", "Actualizacion enviada. El equipo se reiniciara. Espere a que vuelva a responder.");
+
+      var timer = setInterval(function() {
+        percent = Math.min(100, percent + 2);
+        setProgress(percent, "Reinicio " + percent + "%");
+
+        if (percent >= 100) {
+          clearInterval(timer);
+          setStatus("ok", "Proceso finalizado. Si el equipo ya respondio, puede abrir el dashboard.");
+          uploadBtn.disabled = false;
+          uploadBtn.textContent = "Subir otro firmware";
+        }
+      }, 300);
+    }
+
+    function openOtaPanel() {
+      if (!validateForm()) return;
+
+      uploadBtn.disabled = true;
+      uploadBtn.textContent = "Ingresando...";
+      setProgress(0, "0%");
+      setStatus("info", "Clave validada. Abriendo el formulario OTA real del ESP32...");
+
+      var loginForm = document.createElement("form");
+      loginForm.method = "POST";
+      loginForm.action = loginEndpoint();
+      loginForm.target = "_self";
+      loginForm.style.display = "none";
+
+      var loginPassInput = document.createElement("input");
+      loginPassInput.type = "hidden";
+      loginPassInput.name = "pass";
+      loginPassInput.value = otaPass();
+      loginForm.appendChild(loginPassInput);
+      document.body.appendChild(loginForm);
+      setProgress(100, "100%");
+      loginForm.submit();
+    }
+  </script>
+</body>
+</html>

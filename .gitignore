@@ -1,0 +1,27 @@
+# ==================== Vending Machine — .gitignore ====================
+
+# ── CREDENCIALES (NUNCA al repositorio) ──
+# credenciales.php se agrega manualmente en cada entorno (XAMPP / hosting)
+credenciales.php
+private/
+../private/
+easypay_credentials.php
+credentials.php
+*.env
+.env
+.env.*
+
+# -- Archivos de textos --
+*.txt
+.txt
+.txt.*
+
+# ── ARTEFACTOS GENERADOS POR HOSTING ──
+build/
+/build/
+
+.theia/
+/.theia/
+
+.DOC/
+/.DOC/
